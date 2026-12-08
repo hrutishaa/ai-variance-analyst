@@ -48,10 +48,14 @@ def _parse_rows(reader: csv.DictReader) -> list[dict]:
             raise ValueError(f"line {i}: account_type must be revenue or expense, got {row['account_type']!r}")
         try:
             budget = float(row["budget"].replace(",", ""))
-            actual = float(row["actual"].replace(",", ""))
+            # blank actual = open month (plan only, not closed yet); used by the full-year outlook
+            actual = float(row["actual"].replace(",", "")) if row["actual"] else None
         except ValueError as exc:
             raise ValueError(f"line {i}: budget/actual must be numeric") from exc
-        units = _parse_units(row, i) if all(has_units) else {}
+        if actual is None:
+            units = {c: None for c in UNIT_COLUMNS} if all(has_units) else {}
+        else:
+            units = _parse_units(row, i) if all(has_units) else {}
         rows.append({**row, "account_type": atype, "budget": budget, "actual": actual, **units})
     return rows
 
@@ -90,9 +94,12 @@ def compute_variances(
     A line is *material* when |variance %| >= pct_threshold AND |variance $| >= abs_threshold
     (the usual FP&A "both" rule, so tiny accounts don't flood the report).
     Revenue over budget is favorable; expense under budget is favorable.
+    Open months (blank actual) are skipped: they have no variance yet (see forecast.py).
     """
     out = []
     for r in rows:
+        if r["actual"] is None:
+            continue
         var = r["actual"] - r["budget"]
         pct = None if r["budget"] == 0 else var / abs(r["budget"])
         favorable = var >= 0 if r["account_type"] == "revenue" else var <= 0

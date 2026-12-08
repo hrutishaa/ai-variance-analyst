@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (2026-12-07)
+### Added
+- `forecast_full_year()` (`variance_analyst/forecast.py`): rolling forecast for months that haven't closed. Rows with a blank `actual` are open months; each line item's full-year outlook is YTD actuals + a forecast for its open months, compared with the full-year budget. Methods: `trend` (open-month budget × trailing actual/budget ratio, default) and `run-rate` (trailing average actual), over the last N closed months (default 3). Zero trailing budget falls back to run-rate; items with no actuals stay at budget; a blank actual before the latest closed month is rejected.
+- Commentary section "Full-year outlook": operating profit outlook vs full-year budget split into YTD and open-month parts, revenue and expense outlook, and the 3 largest full-year gaps with their trailing ratio. Appears when the CSV has open months.
+- CLI flags `--forecast-method trend|run-rate` and `--trailing-months N`.
+- Web demo: *Load full-year sample* button, *Forecast method* and *Trailing months* controls, a *Full-year profit outlook* KPI and a *Full-year outlook* card (monthly operating profit budget / actual / forecast chart and a line-item table). Logic lives in `docs/forecast.js`.
+- New sample `data/sample_full_year.csv`: the main sample plus the Jul–Dec 2026 budget with blank actuals.
+- 17 tests: trend and run-rate math, trailing window, fallbacks, layout validation, sample tie-outs, commentary and CLI, and a parity test that runs `docs/forecast.js` under Node and compares it with Python.
+
+### Changed
+- `load_csv` accepts a blank `actual` (open month; unit columns are ignored on that row) and `compute_variances` skips open months, so variances, run-rate and price / volume / mix only use closed months.
+- CI checks the full-year sample is the same file in `data/` and `docs/`, and smoke-tests the CLI on it.
+
 ## 0.3.0 (2026-11-23)
 ### Added
 - `decompose_pvm()` (`variance_analyst/pvm.py`): splits each department's revenue variance into **price**, **volume** and **mix** effects using optional `budget_units` / `actual_units` columns (average price = $ / units). The three effects add up exactly to actual − budget, per product and per group. Whole-period by default, or `by_month=True`.

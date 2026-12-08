@@ -11,6 +11,7 @@ An AI-assisted **budget vs actuals variance analyst** for FP&A and business anal
 - **Materiality flags** using a configurable *% AND $* threshold, the usual FP&A rule, so small accounts don't flood the report
 - **Run-rate vs timing detection:** a variance that stays material in the same direction for N+ consecutive months (default 2) is flagged as *run-rate* (re-forecast it); one that reverses or doesn't repeat is *timing*
 - **Price / volume / mix** for revenue: add optional unit columns and each revenue variance is split into price, volume and mix effects that add up exactly to the variance
+- **Full-year outlook (rolling forecast):** put the whole year's plan in the file, leave `actual` blank for months that haven't closed, and get YTD actuals + a forecast for the open months vs the full-year budget, per line item and for operating profit
 - **Charts:** net profit impact by department, and monthly operating profit budget vs actual
 - A **sortable, filterable variance table**
 - **Plain-English commentary**, ready for a CFO: headline profit bridge, top material variances, likely drivers, and follow-ups
@@ -26,17 +27,19 @@ flowchart LR
     V --> S[summarize + rollup<br/>profit bridge, by dept/account/month]
     V --> RR[detect_run_rate<br/>run-rate vs timing per line item]
     V --> PVM[decompose_pvm<br/>revenue price / volume / mix]
+    L --> FC[forecast_full_year<br/>YTD actuals + open-month forecast]
     V --> C{generate_commentary}
     S --> C
     RR --> C
     PVM --> C
+    FC --> C
     C -->|default| R[Rule-based narrative<br/>deterministic, auditable]
     C -->|use_llm=True + OPENAI_API_KEY| LLM[LLM rewrite<br/>grounded on rule-based facts]
     R --> OUT[CLI / web demo]
     LLM --> OUT
 ```
 
-The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and a parity test runs the price / volume / mix JavaScript under Node and compares it with Python.
+The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix and full-year outlook JavaScript under Node and compare them with Python.
 
 **Why rule-based first?** Finance commentary has to be correct and auditable. The deterministic layer produces the facts. The optional LLM layer only rewrites them, its prompt says to use only numbers that appear in the facts, and if there's no key or the call fails it falls back to the deterministic text.
 
@@ -46,9 +49,10 @@ The math lives in a tiny, dependency-free Python package (`variance_analyst/`) w
 git clone https://github.com/hrutishaa/ai-variance-analyst && cd ai-variance-analyst
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                               # 62 tests
+pytest                                               # 79 tests
 python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.10 --abs 5000 --run-rate-months 2
 python -m variance_analyst data/sample_revenue_pvm.csv   # adds the price / volume / mix section
+python -m variance_analyst data/sample_full_year.csv --forecast-method trend --trailing-months 3   # adds the full-year outlook
 ```
 
 Optional LLM polish (any OpenAI-compatible endpoint):
@@ -75,6 +79,11 @@ for p in detect_run_rate(lines, min_months=2):
 from variance_analyst import decompose_pvm   # needs budget_units / actual_units columns
 for g in decompose_pvm(lines):               # by_month=True for one bridge per month
     print(g.department, g.price_effect, g.volume_effect, g.mix_effect)
+
+from variance_analyst import forecast_full_year     # rows with a blank actual are open months
+rows = load_csv("data/sample_full_year.csv")
+o = forecast_full_year(rows, method="trend", trailing_months=3)
+print(o.profit_budget, o.profit_outlook, [(l.account, l.variance) for l in o.lines[:3]])
 ```
 
 ## Run-rate vs timing
@@ -121,6 +130,34 @@ Price / volume / mix (revenue lines with units, 2026-01 to 2026-06):
 
 In the web demo, click **Load price/volume/mix sample** (or upload a CSV with unit columns) to get a budget → price → volume → mix → actual bridge chart and a product table with units and average prices.
 
+## Full-year outlook
+
+After the close, the next question is *where will the year land?* Add the rest of the year's budget as rows with a blank `actual` (open months) and `forecast_full_year` builds a rolling forecast per line item:
+
+**full-year outlook = YTD actuals (closed months) + forecast for the open months**
+
+| method | open-month forecast | use when |
+|---|---|---|
+| `trend` (default) | open-month budget × (actual ÷ budget over the last N closed months) | the plan's phasing (growth, seasonality) is right but the level is off |
+| `run-rate` | average actual of the last N closed months, every open month | the line is flat and the plan's growth isn't happening |
+
+N is `--trailing-months` (default 3). If an item's trailing budget is 0, `trend` falls back to `run-rate`. An item with no actuals yet stays at budget. Open months must come after the latest closed month, so a blank actual in the middle of closed months is rejected instead of being silently treated as a forecast. Variance math, run-rate detection and price / volume / mix only use closed months, so adding the plan rows doesn't change the rest of the report.
+
+On `data/sample_full_year.csv` (the main sample plus the Jul–Dec 2026 budget), the trend method gives:
+
+```
+Full-year outlook (trend method: open-month budget x last 3 months' actual/budget ratio; actuals through 2026-06, forecast 2026-07 to 2026-12):
+- Operating profit outlook $2.12M vs full-year budget $2.94M (-$820.5K): -$252.1K already in YTD actuals, -$568.4K from the open months.
+- Revenue outlook $12.09M vs $12.75M budget (-$659.8K); expenses $9.96M vs $9.80M (+$160.7K).
+- Sales Subscription Revenue: $786.3K unfavorable for the year (running at 90.4% of plan over the last 3 months).
+- Engineering Cloud Hosting: $132.3K unfavorable for the year (running at 123.6% of plan over the last 3 months).
+- Sales Professional Services Revenue: $126.5K favorable for the year (running at 111.0% of plan over the last 3 months).
+```
+
+With `--forecast-method run-rate` the profit outlook is $2.05M (−$895.7K vs budget), because a flat run rate also drops the growth phased into the H2 revenue budget.
+
+In the web demo, click **Load full-year sample** (or upload a CSV with blank actuals) to get a *Full-year profit outlook* KPI and a card with monthly operating profit (budget, actual, forecast) and a line-item table (YTD actual / budget, FY budget, FY outlook, basis). *Forecast method* and *Trailing months* controls recompute it live, and the department filter applies.
+
 ## CSV format
 
 | column | example | notes |
@@ -130,21 +167,23 @@ In the web demo, click **Load price/volume/mix sample** (or upload a CSV with un
 | account | Cloud Hosting | keywords drive the "likely driver" hints |
 | account_type | expense | `revenue` or `expense` |
 | budget | 48000 | thousands separators allowed |
-| actual | 63360 | |
+| actual | 63360 | leave blank for open months (plan only) to get the full-year outlook |
 | budget_units | 1200 | optional, with `actual_units`: units for price / volume / mix (revenue rows; blank elsewhere) |
 | actual_units | 1190 | optional |
 
 The sample data (`data/sample_budget_vs_actuals.csv`) is synthetic: a SaaS company in H1 2026, 4 departments and 90 lines, with realistic shocks built in: a cloud cost spike that persists (run-rate), a two-month subscription revenue miss, one-off contractor and campaign spikes (timing), and a hiring slip.
+
+`data/sample_full_year.csv` is the main sample plus the Jul–Dec 2026 budget (same phasing: each month adds 2% of the January budget) with blank actuals, 180 lines in total.
 
 `data/sample_revenue_pvm.csv` is a second synthetic file: 3 subscription plans (seats), an implementation service (hours) and 2 expense lines over H1 2026, with a Pro plan discount, Starter-heavy growth and fewer service hours at a higher rate built in.
 
 ## Project layout
 
 ```
-variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), commentary.py (narrative + optional LLM), cli.py
-tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, JS parity, commentary, CLI)
+variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), cli.py
+tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, JS parity, commentary, CLI)
 data/               synthetic sample datasets
-docs/               static live demo (GitHub Pages); pvm.js holds the price / volume / mix logic
+docs/               static live demo (GitHub Pages); pvm.js and forecast.js hold the price / volume / mix and full-year outlook logic
 ```
 
 See [ROADMAP.md](ROADMAP.md) for what's next.

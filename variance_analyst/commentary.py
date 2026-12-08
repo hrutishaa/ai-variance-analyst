@@ -12,6 +12,7 @@ import os
 import urllib.request
 
 from .core import VarianceLine, rollup, summarize
+from .forecast import TREND, ForecastLine, Outlook
 from .pvm import PVMGroup, decompose_pvm
 from .runrate import DEFAULT_MIN_MONTHS, RUN_RATE, TIMING, detect_run_rate
 
@@ -74,6 +75,39 @@ def pvm_section(lines: list[VarianceLine], top_n: int = 5) -> str:
     return "\n".join(out)
 
 
+def _forecast_basis(l: ForecastLine, trailing: int) -> str:
+    n = min(trailing, l.closed_months)
+    if l.basis == TREND:
+        return f"running at {l.ratio:.1%} of plan over the last {n} months"
+    if l.basis == "budget":
+        return "no actuals yet, kept at budget"
+    return f"flat at the last {n} months' average"
+
+
+def outlook_section(outlook: Outlook | None, top_n: int = 5) -> str:
+    """Full-year outlook paragraph (YTD actuals + forecast for open months). Empty without an outlook."""
+    if outlook is None:
+        return ""
+    o = outlook
+    span = o.open_months[0] if len(o.open_months) == 1 else f"{o.open_months[0]} to {o.open_months[-1]}"
+    how = (f"open-month budget x last {o.trailing_months} months' actual/budget ratio" if o.method == TREND
+           else f"average of the last {o.trailing_months} months' actuals")
+    rest = o.profit_variance - o.ytd_profit_variance
+    out = [f"Full-year outlook ({o.method} method: {how}; actuals through {o.through}, forecast {span}):",
+           f"- Operating profit outlook {fmt_money(o.profit_outlook)} vs full-year budget {fmt_money(o.profit_budget)} "
+           f"({fmt_signed(o.profit_variance)}): {fmt_signed(o.ytd_profit_variance)} already in YTD actuals, "
+           f"{fmt_signed(rest)} from the open months.",
+           f"- Revenue outlook {fmt_money(o.revenue_outlook)} vs {fmt_money(o.revenue_budget)} budget "
+           f"({fmt_signed(o.revenue_outlook - o.revenue_budget)}); expenses {fmt_money(o.expense_outlook)} vs "
+           f"{fmt_money(o.expense_budget)} ({fmt_signed(o.expense_outlook - o.expense_budget)})."]
+    gaps = [l for l in o.lines if round(l.variance) != 0][:min(3, top_n)]
+    for l in gaps:
+        out.append(f"- {l.department} {l.account}: {fmt_money(abs(l.variance))} "
+                   f"{'favorable' if l.favorable else 'unfavorable'} for the year "
+                   f"({_forecast_basis(l, o.trailing_months)}).")
+    return "\n".join(out)
+
+
 def likely_driver(account: str) -> str:
     a = account.lower()
     for key, hint in DRIVER_HINTS.items():
@@ -119,7 +153,7 @@ def run_rate_section(lines: list[VarianceLine], min_months: int = DEFAULT_MIN_MO
 
 
 def rule_based_commentary(lines: list[VarianceLine], top_n: int = 5,
-                          run_rate_months: int = DEFAULT_MIN_MONTHS) -> str:
+                          run_rate_months: int = DEFAULT_MIN_MONTHS, outlook: Outlook | None = None) -> str:
     s = summarize(lines)
     pv = s["profit_variance"]
     head = (f"Operating profit was {fmt_money(s['profit_actual'])} vs budget {fmt_money(s['profit_budget'])}, "
@@ -139,14 +173,17 @@ def rule_based_commentary(lines: list[VarianceLine], top_n: int = 5,
     runs = f"\n\n{runs}" if runs else ""
     pvm = pvm_section(lines, top_n)
     pvm = f"\n\n{pvm}" if pvm else ""
-    return f"{head}\n\nTop material variances:\n{bullets}{runs}{pvm}\n\n{close}"
+    fy = outlook_section(outlook, top_n)
+    fy = f"\n\n{fy}" if fy else ""
+    return f"{head}\n\nTop material variances:\n{bullets}{runs}{pvm}{fy}\n\n{close}"
 
 
 def llm_commentary(lines: list[VarianceLine], model: str = "gpt-4o-mini",
-                   run_rate_months: int = DEFAULT_MIN_MONTHS) -> str:  # pragma: no cover - network
+                   run_rate_months: int = DEFAULT_MIN_MONTHS,
+                   outlook: Outlook | None = None) -> str:  # pragma: no cover - network
     key = os.environ["OPENAI_API_KEY"]
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
-    facts = rule_based_commentary(lines, run_rate_months=run_rate_months)
+    facts = rule_based_commentary(lines, run_rate_months=run_rate_months, outlook=outlook)
     body = {
         "model": model,
         "messages": [
@@ -163,10 +200,11 @@ def llm_commentary(lines: list[VarianceLine], model: str = "gpt-4o-mini",
 
 
 def generate_commentary(lines: list[VarianceLine], use_llm: bool = False,
-                        run_rate_months: int = DEFAULT_MIN_MONTHS) -> str:
+                        run_rate_months: int = DEFAULT_MIN_MONTHS, outlook: Outlook | None = None) -> str:
+    """Commentary for closed months; pass ``outlook`` (forecast_full_year) to add the full-year section."""
     if use_llm and os.environ.get("OPENAI_API_KEY"):
         try:
-            return llm_commentary(lines, run_rate_months=run_rate_months)
+            return llm_commentary(lines, run_rate_months=run_rate_months, outlook=outlook)
         except Exception:  # fall back, never fail the report
             pass
-    return rule_based_commentary(lines, run_rate_months=run_rate_months)
+    return rule_based_commentary(lines, run_rate_months=run_rate_months, outlook=outlook)

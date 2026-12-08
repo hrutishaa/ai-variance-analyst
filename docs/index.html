@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Variance Analyst · Budget vs Actuals</title>
-<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, charts and plain-English commentary. Runs 100% in your browser.">
+<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, a full-year outlook, charts and plain-English commentary. Runs 100% in your browser.">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <header>
-  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → CFO-ready commentary. Runs entirely in your browser; your data never leaves this page.</p></div>
+  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → full-year outlook → CFO-ready commentary. Runs entirely in your browser; your data never leaves this page.</p></div>
   <a class="gh" href="https://github.com/hrutishaa/ai-variance-analyst">View code on GitHub</a>
 </header>
 <section class="controls">
   <label class="btn">Upload CSV<input id="file" type="file" accept=".csv" hidden></label>
   <button id="sample" class="btn secondary">Load sample (SaaS co, H1 2026)</button>
+  <button id="sampleFy" class="btn secondary" title="H1 actuals plus the H2 budget with blank actuals, to show the full-year outlook">Load full-year sample</button>
   <button id="samplePvm" class="btn secondary" title="Product-level revenue with seats/hours, to show price / volume / mix">Load price/volume/mix sample</button>
   <label>Materiality %<input id="pct" type="number" value="10" min="0" step="1"></label>
   <label>Materiality $<input id="abs" type="number" value="5000" min="0" step="500"></label>
   <label title="Flag a variance as run-rate when it is material in the same direction for N+ consecutive months">Run-rate months<input id="runN" type="number" value="2" min="2" step="1"></label>
+  <label title="How open months (blank actual) are forecast: trend = budget x trailing actual/budget ratio; run-rate = trailing average actual">Forecast method<select id="fcMethod"><option value="trend">trend</option><option value="run-rate">run-rate</option></select></label>
+  <label title="Closed months the full-year outlook is based on">Trailing months<input id="trailN" type="number" value="3" min="1" step="1"></label>
   <label>Department<select id="dept"><option value="">All</option></select></label>
   <label class="chk"><input id="onlyMat" type="checkbox"> Material only</label>
-  <span class="hint">CSV columns: month, department, account, account_type (revenue|expense), budget, actual; optional budget_units, actual_units for price/volume/mix</span>
+  <span class="hint">CSV columns: month, department, account, account_type (revenue|expense), budget, actual; optional budget_units, actual_units for price/volume/mix; leave actual blank for open months to get a full-year outlook</span>
 </section>
 <div id="err" class="err" hidden></div>
 <section id="kpis" class="kpis"></section>
@@ -32,6 +35,9 @@
 <section id="pvmCard" class="card" hidden><h3>Revenue price / volume / mix <span class="hint">(<span id="pvmPeriod"></span>; revenue lines with units, products grouped by department; price + volume + mix = actual − budget)</span></h3>
   <div class="pvmchart"><canvas id="pvmChart"></canvas></div>
   <div class="tablewrap"><table id="pvmTbl"><thead><tr><th>Group / product</th><th class="num">Units B → A</th><th class="num">Avg price B → A</th><th class="num">Budget</th><th class="num">Price</th><th class="num">Volume</th><th class="num">Mix</th><th class="num">Actual</th></tr></thead><tbody></tbody></table></div></section>
+<section id="fcCard" class="card" hidden><h3>Full-year outlook <span class="hint">(<span id="fcPeriod"></span>; outlook = YTD actuals + forecast for open months)</span></h3>
+  <div class="grid"><div><canvas id="fcChart"></canvas></div>
+  <div class="tablewrap"><table id="fcTbl"><thead><tr><th>Line item</th><th class="num">YTD actual / budget</th><th class="num">FY budget</th><th class="num">FY outlook</th><th class="num">Var</th><th>Basis</th></tr></thead><tbody></tbody></table></div></div></section>
 <section class="card"><h3>Variance commentary <button id="copy" class="mini">Copy</button></h3><div id="commentary" class="commentary"></div></section>
 <section class="card"><h3>Variance detail <span class="hint">(click a column to sort)</span></h3>
   <div class="tablewrap"><table id="tbl"><thead><tr>
@@ -40,5 +46,6 @@
   </tr></thead><tbody></tbody></table></div></section>
 <footer>Same logic as the tested Python package (<code>variance_analyst</code>). Commentary here is rule-based and deterministic; the Python package can optionally polish it with an LLM grounded on these facts. MIT © 2026 Hrutishaa Nanduti</footer>
 <script src="pvm.js"></script>
+<script src="forecast.js"></script>
 <script src="app.js"></script>
 </body></html>

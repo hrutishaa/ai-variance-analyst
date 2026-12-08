@@ -1,4 +1,4 @@
-// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js) (keep in sync; covered by Python tests).
+// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js) (keep in sync; covered by Python tests).
 const REQ = ["month","department","account","account_type","budget","actual"];
 const DRIVERS = {salaries:"headcount timing (hires landing earlier/later than plan) or merit/bonus accruals",
   contractors:"use of contractors to backfill open roles or accelerate projects",cloud:"usage growth, untagged resources, or reserved-instance coverage gaps",
@@ -25,9 +25,9 @@ function load(text){
   const hu=["budget_units","actual_units"].map(c=>hdr.includes(c)); if(hu[0]!==hu[1]) throw new Error("unit columns come as a pair: add both budget_units and actual_units, or neither");
   return t.slice(1).map((r,i)=>{const o={}; hdr.forEach((h,j)=>o[h]=(r[j]||"").trim());
     o.account_type=o.account_type.toLowerCase(); if(!["revenue","expense"].includes(o.account_type)) throw new Error(`line ${i+2}: account_type must be revenue or expense`);
-    o.budget=parseFloat(o.budget.replace(/,/g,"")); o.actual=parseFloat(o.actual.replace(/,/g,""));
-    if(isNaN(o.budget)||isNaN(o.actual)) throw new Error(`line ${i+2}: budget/actual must be numeric`);
-    const bu=hu[0]?o.budget_units:"", au=hu[0]?o.actual_units:"";
+    o.budget=parseFloat(o.budget.replace(/,/g,"")); o.actual=o.actual===""?null:parseFloat(o.actual.replace(/,/g,"")); // blank actual = open month
+    if(isNaN(o.budget)||Number.isNaN(o.actual)) throw new Error(`line ${i+2}: budget/actual must be numeric`);
+    const bu=hu[0]&&o.actual!==null?o.budget_units:"", au=hu[0]&&o.actual!==null?o.actual_units:"";
     if(!bu&&!au){o.budget_units=null;o.actual_units=null;}
     else { if(!bu||!au) throw new Error(`line ${i+2}: fill both budget_units and actual_units, or leave both blank`);
       o.budget_units=Number(bu.replace(/,/g,"")); o.actual_units=Number(au.replace(/,/g,""));
@@ -36,7 +36,7 @@ function load(text){
     return o;});
 }
 function compute(rows,pct,abs){
-  return rows.map(r=>{const v=r.actual-r.budget, p=r.budget===0?null:v/Math.abs(r.budget);
+  return rows.filter(r=>r.actual!==null).map(r=>{const v=r.actual-r.budget, p=r.budget===0?null:v/Math.abs(r.budget);
     const fav=r.account_type==="revenue"?v>=0:v<=0; const hit=(p===null&&v!==0)||(p!==null&&Math.abs(p)>=pct);
     return {...r,variance:v,variance_pct:p,favorable:fav,material:hit&&Math.abs(v)>=abs};});
 }
@@ -92,7 +92,18 @@ function pvmDetail(g){const e={price:g.price_effect,volume:g.volume_effect,mix:g
 function pvmSection(groups){ if(!groups.length) return "";
   return [`Price / volume / mix (revenue lines with units, ${groups[0].period}):`].concat(groups.slice(0,5).map(g=>
     `• ${g.department}: revenue ${money(g.actual)} vs budget ${money(g.budget)} (${signed(g.variance)}). Price ${signed(g.price_effect)}, volume ${signed(g.volume_effect)}, mix ${signed(g.mix_effect)}. ${pvmDetail(g)}`)).join("\n");}
-function commentary(ls,n,pvm){
+const pct1=x=>(x*100).toFixed(1)+"%";
+function fcBasis(l,tr){const n=Math.min(tr,l.closed_months);
+  return l.basis==="trend"?`running at ${pct1(l.ratio)} of plan over the last ${n} months`:l.basis==="budget"?"no actuals yet, kept at budget":`flat at the last ${n} months' average`;}
+function outlookSection(o){ if(!o) return "";
+  const om=o.open_months, span=om.length===1?om[0]:`${om[0]} to ${om[om.length-1]}`;
+  const how=o.method==="trend"?`open-month budget x last ${o.trailing_months} months' actual/budget ratio`:`average of the last ${o.trailing_months} months' actuals`;
+  const out=[`Full-year outlook (${o.method} method: ${how}; actuals through ${o.through}, forecast ${span}):`,
+    `• Operating profit outlook ${money(o.profit_outlook)} vs full-year budget ${money(o.profit_budget)} (${signed(o.profit_variance)}): ${signed(o.ytd_profit_variance)} already in YTD actuals, ${signed(o.profit_variance-o.ytd_profit_variance)} from the open months.`,
+    `• Revenue outlook ${money(o.revenue_outlook)} vs ${money(o.revenue_budget)} budget (${signed(o.revenue_outlook-o.revenue_budget)}); expenses ${money(o.expense_outlook)} vs ${money(o.expense_budget)} (${signed(o.expense_outlook-o.expense_budget)}).`];
+  o.lines.filter(l=>Math.round(l.variance)!==0).slice(0,3).forEach(l=>out.push(`• ${l.department} ${l.account}: ${money(Math.abs(l.variance))} ${l.favorable?"favorable":"unfavorable"} for the year (${fcBasis(l,o.trailing_months)}).`));
+  return out.join("\n");}
+function commentary(ls,n,pvm,outlook){
   const s=summarize(ls);
   let t=`Operating profit was ${money(s.pa)} vs budget ${money(s.pb)}, ${s.pv>=0?"a favorable":"an unfavorable"} variance of ${money(Math.abs(s.pv))}. `+
     `Revenue landed at ${money(s.ra)} (${money(s.ra-s.rb)} vs plan) and expenses at ${money(s.ea)} (${money(s.ea-s.eb)} vs plan). `+
@@ -101,6 +112,7 @@ function commentary(ls,n,pvm){
   t+= top.length? top.map(l=>`• ${l.department} ${l.account} (${l.month}) came in ${money(Math.abs(l.variance))} ${l.variance>0?"over":"under"} budget (${pctf(l.variance_pct)}), ${l.favorable?"favorable":"unfavorable"}. Likely driver: ${driver(l.account)}.`).join("\n") : "• No material variances.";
   const rrs=runRateSection(ls,n); if(rrs) t+="\n\n"+rrs;
   const pv=pvmSection(pvm||[]); if(pv) t+="\n\n"+pv;
+  const fy=outlookSection(outlook); if(fy) t+="\n\n"+fy;
   const d=rollup(ls,"department"); if(d.length){const w=d[0],b=d[d.length-1];
   t+=`\n\nBy department, ${w.key} had the largest net drag on profit (${money(w.net)}) and ${b.key} the largest net help (${money(b.net)}). Recommended follow-ups: confirm timing items with budget owners, and re-forecast lines whose variance repeats for ${n}+ months.`;}
   return t;
@@ -108,17 +120,22 @@ function commentary(ls,n,pvm){
 function render(){
   $("err").hidden=true;
   const dept=$("dept").value;
-  lines=compute(rows.filter(r=>!dept||r.department===dept),+$("pct").value/100,+$("abs").value);
+  const sel=rows.filter(r=>!dept||r.department===dept);
+  lines=compute(sel,+$("pct").value/100,+$("abs").value);
+  let outlook=null;
+  if(hasOpenMonths(sel)&&lines.length){ try{ outlook=forecastFullYear(sel,$("fcMethod").value,Math.max(1,Math.round(+$("trailN").value)||3)); }
+    catch(e){ $("err").textContent=e.message; $("err").hidden=false; } }
   const n=Math.max(2,Math.round(+$("runN").value)||2), lens=runLengths(lines);
   lines.forEach(l=>{const len=lens.get(l)||0; l.run=len; l.pattern=!l.material?"":len>=n?"run-rate":"timing";});
   const s=summarize(lines), rrCount=detectRunRate(lines,n).filter(p=>p.pattern==="run-rate").length;
   const k=(l,v,d,good)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d ${good===undefined?"":good?"good":"bad"}">${d}</div></div>`;
   $("kpis").innerHTML=k("Revenue (actual)",money(s.ra),`${money(s.ra-s.rb)} vs budget`,s.ra>=s.rb)+k("Expenses (actual)",money(s.ea),`${money(s.ea-s.eb)} vs budget`,s.ea<=s.eb)+
     k("Operating profit",money(s.pa),`${money(s.pv)} vs budget`,s.pv>=0)+k("Material variances",s.mat,`of ${s.n} lines`)+
-    k("Run-rate items",rrCount,`material ${n}+ months running`,rrCount===0);
+    k("Run-rate items",rrCount,`material ${n}+ months running`,rrCount===0)+
+    (outlook?k("Full-year profit outlook",money(outlook.profit_outlook),`${signed(outlook.profit_variance)} vs FY budget ${money(outlook.profit_budget)}`,outlook.profit_variance>=0):"");
   const pvm=decomposePVM(lines,false);
-  $("commentary").textContent=commentary(lines,n,pvm);
-  renderPVM(pvm);
+  $("commentary").textContent=commentary(lines,n,pvm,outlook);
+  renderPVM(pvm); renderOutlook(outlook);
   const d=rollup(lines,"department");
   draw("deptChart",{type:"bar",data:{labels:d.map(x=>x.key),datasets:[{label:"Net profit impact ($)",data:d.map(x=>Math.round(x.net)),backgroundColor:d.map(x=>x.net>=0?"#2ecc8f":"#ff6b6b")}]},options:{indexAxis:"y",plugins:{legend:{display:false}}}});
   const months=[...new Set(lines.map(l=>l.month))].sort();
@@ -140,6 +157,20 @@ function renderPVM(groups){
     `<tr class="grp"><td>${esc(g.department)}</td><td class="num">${Math.round(g.budget_units).toLocaleString()} → ${Math.round(g.actual_units).toLocaleString()}</td><td></td><td class="num">${money(g.budget)}</td>${cell(g.price_effect)}${cell(g.volume_effect)}${cell(g.mix_effect)}<td class="num">${money(g.actual)}</td></tr>`+
     g.products.map(p=>`<tr><td class="ind">${esc(p.account)}</td><td class="num">${Math.round(p.budget_units).toLocaleString()} → ${Math.round(p.actual_units).toLocaleString()}</td><td class="num">${price2(p.budget_price)} → ${price2(p.actual_price)}</td><td class="num">${money(p.budget)}</td>${cell(p.price_effect)}${cell(p.volume_effect)}${cell(p.mix_effect)}<td class="num">${money(p.actual)}</td></tr>`).join("")).join("");
 }
+function renderOutlook(o){
+  $("fcCard").hidden=!o; if(!o){ if(charts.fcChart){charts.fcChart.destroy();delete charts.fcChart;} return; }
+  $("fcPeriod").textContent=`actuals through ${o.through}, ${o.open_months.length} open month${o.open_months.length===1?"":"s"} forecast by ${o.method}`;
+  const ms=o.months, last=ms.findIndex(m=>m.actual_profit===null)-1;
+  draw("fcChart",{type:"line",data:{labels:ms.map(m=>m.month),datasets:[
+    {label:"Budget",data:ms.map(m=>m.budget_profit),borderColor:"#93a0bd",borderDash:[5,5]},
+    {label:"Actual",data:ms.map(m=>m.actual_profit),borderColor:"#5b8cff",backgroundColor:"#5b8cff"},
+    {label:"Forecast",data:ms.map((m,i)=>i===last?m.actual_profit:m.forecast_profit),borderColor:"#ffcf6b",backgroundColor:"#ffcf6b",borderDash:[2,3]}]},
+    options:{plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${money(c.raw)}`}}}}});
+  const cell=(v,fav)=>`<td class="num ${fav?"good":"bad"}">${signed(v)}</td>`;
+  document.querySelector("#fcTbl tbody").innerHTML=
+    `<tr class="grp"><td>Operating profit</td><td></td><td class="num">${money(o.profit_budget)}</td><td class="num">${money(o.profit_outlook)}</td>${cell(o.profit_variance,o.profit_variance>=0)}<td></td></tr>`+
+    o.lines.map(l=>`<tr><td class="ind">${esc(l.department)} · ${esc(l.account)}</td><td class="num">${money(l.ytd_actual)} / ${money(l.ytd_budget)}</td><td class="num">${money(l.fy_budget)}</td><td class="num">${money(l.fy_outlook)}</td>${cell(l.variance,l.favorable)}<td>${l.basis==="trend"?`trend ${pct1(l.ratio)}`:l.basis}</td></tr>`).join("");
+}
 function draw(id,cfg){ if(!window.Chart) return; Chart.defaults.color="#93a0bd"; Chart.defaults.borderColor="#24304d"; if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg);}
 function table(){
   const only=$("onlyMat").checked;
@@ -157,9 +188,10 @@ function setData(text){ try{ rows=load(text); const ds=[...new Set(rows.map(r=>r
   $("dept").innerHTML='<option value="">All</option>'+ds.map(d=>`<option>${esc(d)}</option>`).join(""); render(); }
   catch(e){ $("err").textContent=e.message; $("err").hidden=false; } }
 document.querySelectorAll("#tbl th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; sortDir=sortKey===k?-sortDir:1; sortKey=k; table();});
-["pct","abs","dept","runN"].forEach(id=>$(id).oninput=render); $("onlyMat").onchange=table;
+["pct","abs","dept","runN","fcMethod","trailN"].forEach(id=>$(id).oninput=render); $("onlyMat").onchange=table;
 $("file").onchange=e=>{const f=e.target.files[0]; if(f) f.text().then(setData);};
 $("sample").onclick=()=>fetch("sample.csv").then(r=>r.text()).then(setData);
+$("sampleFy").onclick=()=>fetch("sample_full_year.csv").then(r=>r.text()).then(setData);
 $("samplePvm").onclick=()=>fetch("sample_pvm.csv").then(r=>r.text()).then(setData);
 $("copy").onclick=()=>navigator.clipboard.writeText($("commentary").textContent);
 fetch("sample.csv").then(r=>r.text()).then(setData);

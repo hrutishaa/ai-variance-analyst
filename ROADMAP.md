@@ -13,8 +13,10 @@
 ## v0.3: Price / volume / mix ✅
 - [x] Price / volume / mix decomposition for revenue lines (optional `budget_units` / `actual_units` columns; price = $ / units), exact bridge (price + volume + mix = variance), in the package, commentary, CLI and web demo (bridge chart + product table), with a product-level sample
 
+## v0.4: Full-year outlook ✅
+- [x] Rolling forecast: blank actual = open month; full-year outlook = YTD actuals + open months re-forecast from the trailing trend (`trend`: budget × trailing actual/budget ratio, or flat `run-rate`), per line item and for operating profit, in the package, commentary, CLI and web demo (outlook KPI, monthly budget/actual/forecast chart, line-item table), with a full-year sample and a Node parity test
+
 ## Next
-- [ ] Rolling forecast suggestion: re-forecast remaining months from the YTD trend
 - [ ] Export commentary + table to Excel / PowerPoint for the monthly business review
 - [ ] Bring-your-own-key LLM mode in the web demo (key kept only in browser memory)
 - [ ] LLM eval set: check the generated commentary never states a number that isn't in the facts

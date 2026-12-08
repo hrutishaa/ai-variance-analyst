@@ -1,8 +1,12 @@
-"""CLI: python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.1 --abs 5000 --run-rate-months 2"""
+"""CLI: python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.1 --abs 5000 --run-rate-months 2
+
+Rows with a blank actual are open months; when present, a full-year outlook section is added
+(--forecast-method trend|run-rate, --trailing-months N)."""
 import argparse
 
 from .commentary import generate_commentary
 from .core import compute_variances, load_csv
+from .forecast import DEFAULT_TRAILING, METHODS, TREND, forecast_full_year, has_open_months
 
 
 def main(argv=None) -> None:
@@ -13,12 +17,23 @@ def main(argv=None) -> None:
     p.add_argument("--run-rate-months", type=int, default=2, metavar="N",
                    help="flag a variance as run-rate when material in the same direction for N+ consecutive "
                         "months (default 2)")
+    p.add_argument("--forecast-method", choices=METHODS, default=TREND,
+                   help="full-year outlook for open months (blank actual): trend = budget x trailing actual/budget "
+                        "ratio (default), run-rate = trailing average actual")
+    p.add_argument("--trailing-months", type=int, default=DEFAULT_TRAILING, metavar="N",
+                   help=f"closed months the outlook is based on (default {DEFAULT_TRAILING})")
     p.add_argument("--llm", action="store_true", help="polish commentary with an LLM (needs OPENAI_API_KEY)")
     a = p.parse_args(argv)
     if a.run_rate_months < 2:
         p.error("--run-rate-months must be at least 2")
-    lines = compute_variances(load_csv(a.csv), a.pct, a.abs)
-    print(generate_commentary(lines, use_llm=a.llm, run_rate_months=a.run_rate_months))
+    if a.trailing_months < 1:
+        p.error("--trailing-months must be at least 1")
+    rows = load_csv(a.csv)
+    lines = compute_variances(rows, a.pct, a.abs)
+    if not lines:
+        p.error("no closed months: fill in actuals for at least one month")
+    outlook = forecast_full_year(rows, a.forecast_method, a.trailing_months) if has_open_months(rows) else None
+    print(generate_commentary(lines, use_llm=a.llm, run_rate_months=a.run_rate_months, outlook=outlook))
 
 
 if __name__ == "__main__":

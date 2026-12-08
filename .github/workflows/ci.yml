@@ -24,5 +24,8 @@ jobs:
         run: |
           cmp data/sample_budget_vs_actuals.csv docs/sample.csv
           cmp data/sample_revenue_pvm.csv docs/sample_pvm.csv
+          cmp data/sample_full_year.csv docs/sample_full_year.csv
       - name: Smoke-test price / volume / mix on the PVM sample
         run: python -m variance_analyst data/sample_revenue_pvm.csv | grep "Price / volume / mix"
+      - name: Smoke-test full-year outlook on the full-year sample
+        run: python -m variance_analyst data/sample_full_year.csv | grep "Full-year outlook"
