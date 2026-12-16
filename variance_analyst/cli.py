@@ -1,8 +1,9 @@
 """CLI: python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.1 --abs 5000 --run-rate-months 2
 
 Rows with a blank actual are open months; when present, a full-year outlook section is added
-(--forecast-method trend|run-rate, --trailing-months N)."""
+(--forecast-method trend|run-rate, --trailing-months N). --xlsx report.xlsx also saves an Excel workbook."""
 import argparse
+import sys
 
 from .commentary import generate_commentary
 from .core import compute_variances, load_csv
@@ -22,6 +23,9 @@ def main(argv=None) -> None:
                         "ratio (default), run-rate = trailing average actual")
     p.add_argument("--trailing-months", type=int, default=DEFAULT_TRAILING, metavar="N",
                    help=f"closed months the outlook is based on (default {DEFAULT_TRAILING})")
+    p.add_argument("--xlsx", metavar="PATH",
+                   help="also save the report as an Excel workbook (summary, commentary, variances, and the "
+                        "price / volume / mix and full-year outlook sheets when they apply)")
     p.add_argument("--llm", action="store_true", help="polish commentary with an LLM (needs OPENAI_API_KEY)")
     a = p.parse_args(argv)
     if a.run_rate_months < 2:
@@ -33,7 +37,13 @@ def main(argv=None) -> None:
     if not lines:
         p.error("no closed months: fill in actuals for at least one month")
     outlook = forecast_full_year(rows, a.forecast_method, a.trailing_months) if has_open_months(rows) else None
-    print(generate_commentary(lines, use_llm=a.llm, run_rate_months=a.run_rate_months, outlook=outlook))
+    text = generate_commentary(lines, use_llm=a.llm, run_rate_months=a.run_rate_months, outlook=outlook)
+    print(text)
+    if a.xlsx:
+        from .excel import export_excel
+        path = export_excel(lines, a.xlsx, run_rate_months=a.run_rate_months, outlook=outlook, commentary=text,
+                            pct_threshold=a.pct, abs_threshold=a.abs)
+        print(f"Saved Excel report to {path}", file=sys.stderr)
 
 
 if __name__ == "__main__":

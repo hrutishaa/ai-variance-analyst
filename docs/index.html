@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Variance Analyst · Budget vs Actuals</title>
-<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, a full-year outlook, charts and plain-English commentary. Runs 100% in your browser.">
+<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, a full-year outlook, charts, plain-English commentary and an Excel report. Runs 100% in your browser.">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <header>
-  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → full-year outlook → CFO-ready commentary. Runs entirely in your browser; your data never leaves this page.</p></div>
+  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → full-year outlook → CFO-ready commentary → Excel report. Runs entirely in your browser; your data never leaves this page.</p></div>
   <a class="gh" href="https://github.com/hrutishaa/ai-variance-analyst">View code on GitHub</a>
 </header>
 <section class="controls">
@@ -17,6 +17,7 @@
   <button id="sample" class="btn secondary">Load sample (SaaS co, H1 2026)</button>
   <button id="sampleFy" class="btn secondary" title="H1 actuals plus the H2 budget with blank actuals, to show the full-year outlook">Load full-year sample</button>
   <button id="samplePvm" class="btn secondary" title="Product-level revenue with seats/hours, to show price / volume / mix">Load price/volume/mix sample</button>
+  <button id="xlsx" class="btn" title="Summary, commentary, every variance line, plus price/volume/mix and full-year outlook sheets when they apply. Built in your browser.">Download Excel report</button>
   <label>Materiality %<input id="pct" type="number" value="10" min="0" step="1"></label>
   <label>Materiality $<input id="abs" type="number" value="5000" min="0" step="500"></label>
   <label title="Flag a variance as run-rate when it is material in the same direction for N+ consecutive months">Run-rate months<input id="runN" type="number" value="2" min="2" step="1"></label>
@@ -47,5 +48,6 @@
 <footer>Same logic as the tested Python package (<code>variance_analyst</code>). Commentary here is rule-based and deterministic; the Python package can optionally polish it with an LLM grounded on these facts. MIT © 2026 Hrutishaa Nanduti</footer>
 <script src="pvm.js"></script>
 <script src="forecast.js"></script>
+<script src="xlsx.js"></script>
 <script src="app.js"></script>
 </body></html>

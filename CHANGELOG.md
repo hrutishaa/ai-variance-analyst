@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 (2026-12-15)
+### Added
+- Excel export (`variance_analyst/excel.py`): `export_excel()`, `build_report()` and `xlsx_bytes()` write the report as an .xlsx workbook with Summary, Commentary and Variances sheets, plus Price-volume-mix and Full-year outlook sheets when the data has units or open months. Amounts and percentages are numeric cells with $ / % formats; the Variances sheet has a frozen header and a filter. Built with the standard library only, and the output is deterministic.
+- CLI flag `--xlsx PATH`: prints the commentary as before and also saves the workbook.
+- Web demo: *Download Excel report* button. `docs/xlsx.js` builds the same workbook in the browser (small stored zip with CRC-32, no library), using the current filters, thresholds and forecast settings.
+- 23 tests: sheet layout and tie-outs on all three samples, run-rate / timing columns, escaping (text that looks like a formula stays text), control characters, deterministic output, number formatting, an openpyxl round-trip, the CLI flag, and a parity test that runs `docs/xlsx.js` under Node and checks every file in the workbook matches Python's.
+
+### Changed
+- `openpyxl` added to the `dev` extra (tests only; the package still has no runtime dependencies).
+- CI smoke-tests `--xlsx` on the full-year sample.
+
 ## 0.4.0 (2026-12-07)
 ### Added
 - `forecast_full_year()` (`variance_analyst/forecast.py`): rolling forecast for months that haven't closed. Rows with a blank `actual` are open months; each line item's full-year outlook is YTD actuals + a forecast for its open months, compared with the full-year budget. Methods: `trend` (open-month budget × trailing actual/budget ratio, default) and `run-rate` (trailing average actual), over the last N closed months (default 3). Zero trailing budget falls back to run-rate; items with no actuals stay at budget; a blank actual before the latest closed month is rejected.

@@ -29,3 +29,7 @@ jobs:
         run: python -m variance_analyst data/sample_revenue_pvm.csv | grep "Price / volume / mix"
       - name: Smoke-test full-year outlook on the full-year sample
         run: python -m variance_analyst data/sample_full_year.csv | grep "Full-year outlook"
+      - name: Smoke-test Excel export on the full-year sample
+        run: |
+          python -m variance_analyst data/sample_full_year.csv --xlsx report.xlsx > /dev/null
+          python -c "import zipfile; assert 'xl/worksheets/sheet4.xml' in zipfile.ZipFile('report.xlsx').namelist()"

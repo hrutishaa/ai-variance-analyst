@@ -15,6 +15,7 @@ An AI-assisted **budget vs actuals variance analyst** for FP&A and business anal
 - **Charts:** net profit impact by department, and monthly operating profit budget vs actual
 - A **sortable, filterable variance table**
 - **Plain-English commentary**, ready for a CFO: headline profit bridge, top material variances, likely drivers, and follow-ups
+- **Excel report** for the monthly business review: summary, commentary and every variance line as real numbers with $ / % formats, plus price / volume / mix and full-year outlook sheets when they apply (one click in the demo, `--xlsx` in the CLI)
 
 > Month-end close usually ends with an analyst writing "Cloud hosting was $15K over budget due to…" forty times. This tool does the first draft in seconds, and every sentence can be traced back to a number.
 
@@ -37,9 +38,10 @@ flowchart LR
     C -->|use_llm=True + OPENAI_API_KEY| LLM[LLM rewrite<br/>grounded on rule-based facts]
     R --> OUT[CLI / web demo]
     LLM --> OUT
+    OUT --> X[build_report + xlsx_bytes<br/>Excel workbook for the MBR]
 ```
 
-The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix and full-year outlook JavaScript under Node and compare them with Python.
+The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix, full-year outlook and Excel export JavaScript under Node and compare them with Python.
 
 **Why rule-based first?** Finance commentary has to be correct and auditable. The deterministic layer produces the facts. The optional LLM layer only rewrites them, its prompt says to use only numbers that appear in the facts, and if there's no key or the call fails it falls back to the deterministic text.
 
@@ -49,10 +51,11 @@ The math lives in a tiny, dependency-free Python package (`variance_analyst/`) w
 git clone https://github.com/hrutishaa/ai-variance-analyst && cd ai-variance-analyst
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                               # 79 tests
+pytest                                               # 102 tests
 python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.10 --abs 5000 --run-rate-months 2
 python -m variance_analyst data/sample_revenue_pvm.csv   # adds the price / volume / mix section
 python -m variance_analyst data/sample_full_year.csv --forecast-method trend --trailing-months 3   # adds the full-year outlook
+python -m variance_analyst data/sample_full_year.csv --xlsx mbr.xlsx   # also saves the Excel report
 ```
 
 Optional LLM polish (any OpenAI-compatible endpoint):
@@ -84,6 +87,9 @@ from variance_analyst import forecast_full_year     # rows with a blank actual a
 rows = load_csv("data/sample_full_year.csv")
 o = forecast_full_year(rows, method="trend", trailing_months=3)
 print(o.profit_budget, o.profit_outlook, [(l.account, l.variance) for l in o.lines[:3]])
+
+from variance_analyst import export_excel           # same workbook as the demo's Download Excel button
+export_excel(compute_variances(rows), "mbr.xlsx", outlook=o, pct_threshold=0.10, abs_threshold=5_000)
 ```
 
 ## Run-rate vs timing
@@ -158,6 +164,20 @@ With `--forecast-method run-rate` the profit outlook is $2.05M (−$895.7K vs bu
 
 In the web demo, click **Load full-year sample** (or upload a CSV with blank actuals) to get a *Full-year profit outlook* KPI and a card with monthly operating profit (budget, actual, forecast) and a line-item table (YTD actual / budget, FY budget, FY outlook, basis). *Forecast method* and *Trailing months* controls recompute it live, and the department filter applies.
 
+## Excel report
+
+The commentary is only half of the month-end pack; the other half is a spreadsheet someone can filter and paste into the MBR deck. `export_excel` (or `--xlsx PATH` in the CLI, or **Download Excel report** in the demo) writes one workbook:
+
+| sheet | what's on it |
+|---|---|
+| Summary | months covered, thresholds, revenue / expenses / operating profit (budget, actual, variance, %, F/U), material and run-rate counts, and the full-year outlook when there is one |
+| Commentary | the narrative, one paragraph or bullet per row |
+| Variances | every closed line: budget, actual, $ and % variance as numbers (not text), F/U, material, run-rate / timing and months running, with a frozen header and a filter |
+| Price-volume-mix | only when the CSV has unit columns: each group and product with units, average price and the price / volume / mix bridge |
+| Full-year outlook | only when the CSV has open months: YTD, remaining budget vs forecast, FY outlook, basis and trend ratio per line, operating profit, and monthly profit |
+
+It's written with the standard library (zipfile + a few XML files), so the package still has no dependencies, and the same input always gives the same bytes. In the browser, `docs/xlsx.js` builds the identical workbook (a test checks every sheet matches the Python file byte for byte on all three samples), so nothing is uploaded. Text cells are stored as plain strings, never formulas, so an account named `=HYPERLINK(...)` stays text. openpyxl is only a dev dependency, used by one test to check a real reader opens the file.
+
 ## CSV format
 
 | column | example | notes |
@@ -180,10 +200,10 @@ The sample data (`data/sample_budget_vs_actuals.csv`) is synthetic: a SaaS compa
 ## Project layout
 
 ```
-variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), cli.py
-tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, JS parity, commentary, CLI)
+variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), excel.py (.xlsx report), cli.py
+tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, Excel export, JS parity, commentary, CLI)
 data/               synthetic sample datasets
-docs/               static live demo (GitHub Pages); pvm.js and forecast.js hold the price / volume / mix and full-year outlook logic
+docs/               static live demo (GitHub Pages); pvm.js, forecast.js and xlsx.js hold the price / volume / mix, full-year outlook and Excel export logic
 ```
 
 See [ROADMAP.md](ROADMAP.md) for what's next.

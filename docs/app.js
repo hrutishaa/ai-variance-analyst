@@ -1,4 +1,4 @@
-// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js) (keep in sync; covered by Python tests).
+// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js, excel.py via xlsx.js) (keep in sync; covered by Python tests).
 const REQ = ["month","department","account","account_type","budget","actual"];
 const DRIVERS = {salaries:"headcount timing (hires landing earlier/later than plan) or merit/bonus accruals",
   contractors:"use of contractors to backfill open roles or accelerate projects",cloud:"usage growth, untagged resources, or reserved-instance coverage gaps",
@@ -6,7 +6,7 @@ const DRIVERS = {salaries:"headcount timing (hires landing earlier/later than pl
   travel:"event and customer-visit volume",events:"conference sponsorships or event costs landing in a different month than planned",
   subscription:"new-logo bookings, expansion, or churn versus plan",services:"implementation project timing and utilization",
   rent:"facility changes or lease escalations",commission:"bookings mix and accelerators tied to revenue performance"};
-let rows = [], lines = [], sortKey = "variance", sortDir = 1, charts = {};
+let rows = [], lines = [], report = null, sortKey = "variance", sortDir = 1, charts = {};
 const $ = id => document.getElementById(id);
 
 function parseCSV(text){
@@ -134,7 +134,8 @@ function render(){
     k("Run-rate items",rrCount,`material ${n}+ months running`,rrCount===0)+
     (outlook?k("Full-year profit outlook",money(outlook.profit_outlook),`${signed(outlook.profit_variance)} vs FY budget ${money(outlook.profit_budget)}`,outlook.profit_variance>=0):"");
   const pvm=decomposePVM(lines,false);
-  $("commentary").textContent=commentary(lines,n,pvm,outlook);
+  const text=commentary(lines,n,pvm,outlook); $("commentary").textContent=text;
+  report={lines,pvm,outlook,commentary:text,meta:{run_rate_months:n,run_rate_items:rrCount,pct_threshold:+$("pct").value/100,abs_threshold:+$("abs").value},dept};
   renderPVM(pvm); renderOutlook(outlook);
   const d=rollup(lines,"department");
   draw("deptChart",{type:"bar",data:{labels:d.map(x=>x.key),datasets:[{label:"Net profit impact ($)",data:d.map(x=>Math.round(x.net)),backgroundColor:d.map(x=>x.net>=0?"#2ecc8f":"#ff6b6b")}]},options:{indexAxis:"y",plugins:{legend:{display:false}}}});
@@ -193,5 +194,10 @@ $("file").onchange=e=>{const f=e.target.files[0]; if(f) f.text().then(setData);}
 $("sample").onclick=()=>fetch("sample.csv").then(r=>r.text()).then(setData);
 $("sampleFy").onclick=()=>fetch("sample_full_year.csv").then(r=>r.text()).then(setData);
 $("samplePvm").onclick=()=>fetch("sample_pvm.csv").then(r=>r.text()).then(setData);
+$("xlsx").onclick=()=>{ if(!report||!report.lines.length) return;
+  const sheets=buildSheets(report.lines,report.pvm,report.outlook,report.commentary,report.meta);
+  const ms=report.lines.map(l=>l.month).sort(), name=`variance-report_${ms[0]}_to_${ms[ms.length-1]}${report.dept?"_"+report.dept.replace(/[^A-Za-z0-9]+/g,"-"):""}.xlsx`;
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([xlsxBytes(sheets)],{type:MIME})); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 $("copy").onclick=()=>navigator.clipboard.writeText($("commentary").textContent);
 fetch("sample.csv").then(r=>r.text()).then(setData);
