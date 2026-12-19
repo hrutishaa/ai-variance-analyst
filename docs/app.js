@@ -1,4 +1,4 @@
-// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js, excel.py via xlsx.js) (keep in sync; covered by Python tests).
+// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js, excel.py via xlsx.js, pptx.py via pptx.js) (keep in sync; covered by Python tests).
 const REQ = ["month","department","account","account_type","budget","actual"];
 const DRIVERS = {salaries:"headcount timing (hires landing earlier/later than plan) or merit/bonus accruals",
   contractors:"use of contractors to backfill open roles or accelerate projects",cloud:"usage growth, untagged resources, or reserved-instance coverage gaps",
@@ -198,6 +198,11 @@ $("xlsx").onclick=()=>{ if(!report||!report.lines.length) return;
   const sheets=buildSheets(report.lines,report.pvm,report.outlook,report.commentary,report.meta);
   const ms=report.lines.map(l=>l.month).sort(), name=`variance-report_${ms[0]}_to_${ms[ms.length-1]}${report.dept?"_"+report.dept.replace(/[^A-Za-z0-9]+/g,"-"):""}.xlsx`;
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([xlsxBytes(sheets)],{type:MIME})); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
+$("pptx").onclick=()=>{ if(!report||!report.lines.length) return;
+  const slides=buildSlides(report.lines,report.pvm,report.outlook,report.commentary,report.meta);
+  const ms=report.lines.map(l=>l.month).sort(), name=`mbr-deck_${ms[0]}_to_${ms[ms.length-1]}${report.dept?"_"+report.dept.replace(/[^A-Za-z0-9]+/g,"-"):""}.pptx`;
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([pptxBytes(slides)],{type:PPTX_MIME})); a.download=name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 $("copy").onclick=()=>navigator.clipboard.writeText($("commentary").textContent);
 fetch("sample.csv").then(r=>r.text()).then(setData);

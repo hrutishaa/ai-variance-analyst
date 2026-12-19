@@ -16,6 +16,7 @@ An AI-assisted **budget vs actuals variance analyst** for FP&A and business anal
 - A **sortable, filterable variance table**
 - **Plain-English commentary**, ready for a CFO: headline profit bridge, top material variances, likely drivers, and follow-ups
 - **Excel report** for the monthly business review: summary, commentary and every variance line as real numbers with $ / % formats, plus price / volume / mix and full-year outlook sheets when they apply (one click in the demo, `--xlsx` in the CLI)
+- **PowerPoint MBR deck**: a few 16:9 slides from the same report — executive summary and profit bridge, top material variances, and price / volume / mix or the full-year outlook when they apply (one click in the demo, `--pptx` in the CLI)
 
 > Month-end close usually ends with an analyst writing "Cloud hosting was $15K over budget due to…" forty times. This tool does the first draft in seconds, and every sentence can be traced back to a number.
 
@@ -39,9 +40,10 @@ flowchart LR
     R --> OUT[CLI / web demo]
     LLM --> OUT
     OUT --> X[build_report + xlsx_bytes<br/>Excel workbook for the MBR]
+    OUT --> P[build_pptx_bytes<br/>PowerPoint MBR deck]
 ```
 
-The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix, full-year outlook and Excel export JavaScript under Node and compare them with Python.
+The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix, full-year outlook, Excel export and PowerPoint export JavaScript under Node and compare them with Python.
 
 **Why rule-based first?** Finance commentary has to be correct and auditable. The deterministic layer produces the facts. The optional LLM layer only rewrites them, its prompt says to use only numbers that appear in the facts, and if there's no key or the call fails it falls back to the deterministic text.
 
@@ -51,11 +53,12 @@ The math lives in a tiny, dependency-free Python package (`variance_analyst/`) w
 git clone https://github.com/hrutishaa/ai-variance-analyst && cd ai-variance-analyst
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                               # 102 tests
+pytest                                               # 119 tests
 python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.10 --abs 5000 --run-rate-months 2
 python -m variance_analyst data/sample_revenue_pvm.csv   # adds the price / volume / mix section
 python -m variance_analyst data/sample_full_year.csv --forecast-method trend --trailing-months 3   # adds the full-year outlook
 python -m variance_analyst data/sample_full_year.csv --xlsx mbr.xlsx   # also saves the Excel report
+python -m variance_analyst data/sample_full_year.csv --pptx mbr.pptx   # also saves the PowerPoint MBR deck
 ```
 
 Optional LLM polish (any OpenAI-compatible endpoint):
@@ -90,6 +93,9 @@ print(o.profit_budget, o.profit_outlook, [(l.account, l.variance) for l in o.lin
 
 from variance_analyst import export_excel           # same workbook as the demo's Download Excel button
 export_excel(compute_variances(rows), "mbr.xlsx", outlook=o, pct_threshold=0.10, abs_threshold=5_000)
+
+from variance_analyst import export_pptx            # same deck as the demo's Download PowerPoint button
+export_pptx(compute_variances(rows), "mbr.pptx", outlook=o, pct_threshold=0.10, abs_threshold=5_000)
 ```
 
 ## Run-rate vs timing
@@ -178,6 +184,20 @@ The commentary is only half of the month-end pack; the other half is a spreadshe
 
 It's written with the standard library (zipfile + a few XML files), so the package still has no dependencies, and the same input always gives the same bytes. In the browser, `docs/xlsx.js` builds the identical workbook (a test checks every sheet matches the Python file byte for byte on all three samples), so nothing is uploaded. Text cells are stored as plain strings, never formulas, so an account named `=HYPERLINK(...)` stays text. openpyxl is only a dev dependency, used by one test to check a real reader opens the file.
 
+## PowerPoint MBR deck
+
+`export_pptx` (or `--pptx PATH` in the CLI, or **Download PowerPoint deck** in the demo) writes a 16:9 deck from the same report as the Excel workbook:
+
+| slide | what's on it |
+|---|---|
+| Executive Summary & Profit Bridge | period covered, materiality thresholds, revenue / expenses / operating profit (budget, actual, variance $, variance %, F/U), the bridge from budget operating profit through the revenue and expense variances to actual operating profit, and three headline takeaways |
+| Top Material Variances | up to the 10 largest material lines by absolute variance: month, line item, budget, actual, variance, F/U, and run-rate (with streak length) vs timing, plus the material and run-rate counts |
+| Price / Volume / Mix Bridge | only when the CSV has unit columns: price + volume + mix = total revenue variance, and a group and product table |
+| Full-Year Outlook | only when the CSV has open months: forecast method and trailing window, full-year budget vs outlook for revenue, expenses and operating profit, and the top outlook drivers |
+| Monthly Operating Profit | only with the outlook: budget, actual and forecast operating profit by month |
+
+It's written with the standard library (zipfile + PresentationML), so the package still has no runtime dependencies. In the browser, `docs/pptx.js` builds the same deck (a test checks every slide matches the Python file on all three samples). Text is XML-escaped, so a department named `R&D <Lab>` or an account that looks like a formula stays text. python-pptx is only a dev dependency, used by the tests to check a real reader opens the file.
+
 ## CSV format
 
 | column | example | notes |
@@ -200,10 +220,10 @@ The sample data (`data/sample_budget_vs_actuals.csv`) is synthetic: a SaaS compa
 ## Project layout
 
 ```
-variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), excel.py (.xlsx report), cli.py
-tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, Excel export, JS parity, commentary, CLI)
+variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), excel.py (.xlsx report), pptx.py (.pptx MBR deck), cli.py
+tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, Excel export, PowerPoint export, JS parity, commentary, CLI)
 data/               synthetic sample datasets
-docs/               static live demo (GitHub Pages); pvm.js, forecast.js and xlsx.js hold the price / volume / mix, full-year outlook and Excel export logic
+docs/               static live demo (GitHub Pages); pvm.js, forecast.js, xlsx.js and pptx.js hold the price / volume / mix, full-year outlook, Excel export and PowerPoint export logic
 ```
 
 See [ROADMAP.md](ROADMAP.md) for what's next.
