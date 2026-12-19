@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+### Added
+- PowerPoint export (`variance_analyst/pptx.py`): `export_pptx()` and `build_pptx_bytes()` write a 16:9 Monthly Business Review deck. Slide 1 is the executive summary and operating-profit bridge; slide 2 is the top material variances (up to 10) with run-rate vs timing. A price / volume / mix slide is added when the CSV has unit columns, and a full-year outlook slide plus a monthly profit path are added when there are open months. Built with the standard library only, and the output is deterministic.
+- CLI flag `--pptx PATH`: prints the commentary as before and also saves the deck.
+- Web demo: *Download PowerPoint deck* button. `docs/pptx.js` builds the same deck in the browser, using the current filters, thresholds and forecast settings.
+- 17 tests: slide count and titles on all three samples, KPI and outlook tie-outs, the top-10 cap, run-rate labels, PVM bridge figures, empty material variances, a zero budget base, XML escaping, control characters, deterministic output, a python-pptx round-trip, the CLI flag, and a parity test that runs `docs/pptx.js` under Node and checks every slide matches Python.
+
+### Changed
+- `python-pptx` added to the `dev` extra (tests only; the package still has no runtime dependencies).
+- CI smoke-tests `--pptx` on the full-year sample.
+
 ## 0.5.0 (2026-12-15)
 ### Added
 - Excel export (`variance_analyst/excel.py`): `export_excel()`, `build_report()` and `xlsx_bytes()` write the report as an .xlsx workbook with Summary, Commentary and Variances sheets, plus Price-volume-mix and Full-year outlook sheets when the data has units or open months. Amounts and percentages are numeric cells with $ / % formats; the Variances sheet has a frozen header and a filter. Built with the standard library only, and the output is deterministic.

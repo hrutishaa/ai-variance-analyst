@@ -1,7 +1,8 @@
 """CLI: python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.1 --abs 5000 --run-rate-months 2
 
 Rows with a blank actual are open months; when present, a full-year outlook section is added
-(--forecast-method trend|run-rate, --trailing-months N). --xlsx report.xlsx also saves an Excel workbook."""
+(--forecast-method trend|run-rate, --trailing-months N). --xlsx report.xlsx also saves an Excel workbook;
+--pptx report.pptx also saves a PowerPoint MBR deck."""
 import argparse
 import sys
 
@@ -26,6 +27,8 @@ def main(argv=None) -> None:
     p.add_argument("--xlsx", metavar="PATH",
                    help="also save the report as an Excel workbook (summary, commentary, variances, and the "
                         "price / volume / mix and full-year outlook sheets when they apply)")
+    p.add_argument("--pptx", metavar="PATH",
+                   help="also save the report as a PowerPoint MBR deck (.pptx)")
     p.add_argument("--llm", action="store_true", help="polish commentary with an LLM (needs OPENAI_API_KEY)")
     a = p.parse_args(argv)
     if a.run_rate_months < 2:
@@ -44,6 +47,11 @@ def main(argv=None) -> None:
         path = export_excel(lines, a.xlsx, run_rate_months=a.run_rate_months, outlook=outlook, commentary=text,
                             pct_threshold=a.pct, abs_threshold=a.abs)
         print(f"Saved Excel report to {path}", file=sys.stderr)
+    if a.pptx:
+        from .pptx import export_pptx
+        path = export_pptx(lines, a.pptx, run_rate_months=a.run_rate_months, outlook=outlook, commentary=text,
+                           pct_threshold=a.pct, abs_threshold=a.abs)
+        print(f"Saved PowerPoint deck to {path}", file=sys.stderr)
 
 
 if __name__ == "__main__":

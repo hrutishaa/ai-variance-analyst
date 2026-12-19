@@ -33,3 +33,7 @@ jobs:
         run: |
           python -m variance_analyst data/sample_full_year.csv --xlsx report.xlsx > /dev/null
           python -c "import zipfile; assert 'xl/worksheets/sheet4.xml' in zipfile.ZipFile('report.xlsx').namelist()"
+      - name: Smoke-test PowerPoint export on the full-year sample
+        run: |
+          python -m variance_analyst data/sample_full_year.csv --pptx report.pptx > /dev/null
+          python -c "import zipfile; z=zipfile.ZipFile('report.pptx'); names=z.namelist(); assert all(f'ppt/slides/slide{i}.xml' in names for i in range(1,5))"
