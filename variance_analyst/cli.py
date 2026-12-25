@@ -1,13 +1,15 @@
 """CLI: python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.1 --abs 5000 --run-rate-months 2
 
 Rows with a blank actual are open months; when present, a full-year outlook section is added
-(--forecast-method trend|run-rate, --trailing-months N). --xlsx report.xlsx also saves an Excel workbook."""
+(--forecast-method trend|run-rate, --trailing-months N). --xlsx report.xlsx also saves an Excel workbook.
+--check-grounding verifies every number in the commentary appears in the computed facts."""
 import argparse
 import sys
 
 from .commentary import generate_commentary
 from .core import compute_variances, load_csv
 from .forecast import DEFAULT_TRAILING, METHODS, TREND, forecast_full_year, has_open_months
+from .grounding import format_grounding, verify_grounding
 
 
 def main(argv=None) -> None:
@@ -27,6 +29,8 @@ def main(argv=None) -> None:
                    help="also save the report as an Excel workbook (summary, commentary, variances, and the "
                         "price / volume / mix and full-year outlook sheets when they apply)")
     p.add_argument("--llm", action="store_true", help="polish commentary with an LLM (needs OPENAI_API_KEY)")
+    p.add_argument("--check-grounding", action="store_true",
+                   help="verify every number in the commentary appears in the computed facts")
     a = p.parse_args(argv)
     if a.run_rate_months < 2:
         p.error("--run-rate-months must be at least 2")
@@ -44,6 +48,11 @@ def main(argv=None) -> None:
         path = export_excel(lines, a.xlsx, run_rate_months=a.run_rate_months, outlook=outlook, commentary=text,
                             pct_threshold=a.pct, abs_threshold=a.abs)
         print(f"Saved Excel report to {path}", file=sys.stderr)
+    if a.check_grounding:
+        result = verify_grounding(text, lines, run_rate_months=a.run_rate_months, outlook=outlook)
+        print(format_grounding(result), file=sys.stderr)
+        if not result.passed:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

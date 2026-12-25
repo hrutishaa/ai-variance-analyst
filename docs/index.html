@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Variance Analyst · Budget vs Actuals</title>
-<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, a full-year outlook, charts, plain-English commentary and an Excel report. Runs 100% in your browser.">
+<meta name="description" content="Upload budget vs actuals and get variances, materiality flags, run-rate vs timing detection, revenue price/volume/mix, a full-year outlook, charts, plain-English commentary, numeric grounding checks and an Excel report. Runs 100% in your browser.">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <header>
-  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → full-year outlook → CFO-ready commentary → Excel report. Runs entirely in your browser; your data never leaves this page.</p></div>
+  <div><h1>AI Variance Analyst</h1><p class="sub">Budget vs actuals → material variances → run-rate vs timing → revenue price/volume/mix → full-year outlook → CFO-ready commentary → numeric grounding check → Excel report. Runs entirely in your browser; your data never leaves this page.</p></div>
   <a class="gh" href="https://github.com/hrutishaa/ai-variance-analyst">View code on GitHub</a>
 </header>
 <section class="controls">
@@ -39,15 +39,30 @@
 <section id="fcCard" class="card" hidden><h3>Full-year outlook <span class="hint">(<span id="fcPeriod"></span>; outlook = YTD actuals + forecast for open months)</span></h3>
   <div class="grid"><div><canvas id="fcChart"></canvas></div>
   <div class="tablewrap"><table id="fcTbl"><thead><tr><th>Line item</th><th class="num">YTD actual / budget</th><th class="num">FY budget</th><th class="num">FY outlook</th><th class="num">Var</th><th>Basis</th></tr></thead><tbody></tbody></table></div></div></section>
-<section class="card"><h3>Variance commentary <button id="copy" class="mini">Copy</button></h3><div id="commentary" class="commentary"></div></section>
+<section class="card"><h3>Variance commentary <button id="copy" class="mini">Copy</button></h3>
+  <div id="groundingBadge" class="grounding" hidden></div>
+  <div id="commentary" class="commentary"></div>
+  <details id="groundingDrawer" class="grounding-drawer">
+    <summary>Verify custom / LLM commentary</summary>
+    <p class="hint">Paste a rewrite and check that every dollar amount, percentage, unit count and streak length appears in the computed facts. Edit a number to see it flagged.</p>
+    <textarea id="customCommentary" rows="8" spellcheck="false"></textarea>
+    <div class="grounding-actions">
+      <button id="verifyCustom" class="btn secondary" type="button">Verify commentary</button>
+      <button id="hallucinate" class="btn secondary" type="button">Try hallucinated example</button>
+    </div>
+    <div id="customGrounding" class="grounding" hidden></div>
+    <div id="customPreview" class="commentary"></div>
+  </details>
+</section>
 <section class="card"><h3>Variance detail <span class="hint">(click a column to sort)</span></h3>
   <div class="tablewrap"><table id="tbl"><thead><tr>
     <th data-k="month">Month</th><th data-k="department">Dept</th><th data-k="account">Account</th><th data-k="account_type">Type</th>
     <th data-k="budget" class="num">Budget</th><th data-k="actual" class="num">Actual</th><th data-k="variance" class="num">Var $</th><th data-k="variance_pct" class="num">Var %</th><th data-k="favorable">F/U</th><th data-k="material">Material</th><th data-k="pattern">Pattern</th>
   </tr></thead><tbody></tbody></table></div></section>
-<footer>Same logic as the tested Python package (<code>variance_analyst</code>). Commentary here is rule-based and deterministic; the Python package can optionally polish it with an LLM grounded on these facts. MIT © 2026 Hrutishaa Nanduti</footer>
+<footer>Same logic as the tested Python package (<code>variance_analyst</code>). Commentary here is rule-based and deterministic; the Python package can optionally polish it with an LLM grounded on these facts. Numeric grounding checks that every figure in the commentary is in the computed report. MIT © 2026 Hrutishaa Nanduti</footer>
 <script src="pvm.js"></script>
 <script src="forecast.js"></script>
 <script src="xlsx.js"></script>
+<script src="grounding.js"></script>
 <script src="app.js"></script>
 </body></html>

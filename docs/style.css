@@ -20,3 +20,11 @@ footer{color:var(--mut);font-size:12px;margin-top:20px}
 #pvmTbl th{cursor:default}#pvmTbl tr.grp td{font-weight:700;border-top:1px solid var(--line)}#pvmTbl td.ind{padding-left:20px;color:var(--mut)}
 .pvmchart{max-width:720px;margin-bottom:12px}#pvmTbl td.num{white-space:nowrap}
 #fcTbl th{cursor:default}#fcTbl tr.grp td{font-weight:700}#fcTbl td.ind{color:var(--mut)}#fcTbl td.num{white-space:nowrap}
+.grounding{margin:0 0 10px;padding:8px 10px;border-radius:8px;font-size:13px;border:1px solid var(--line)}
+.grounding.ok{background:#123226;color:#9eecc4;border-color:#1f6b4a}
+.grounding.bad{background:#3b1520;color:#ffb3b3;border-color:#7a3040}
+.grounding-drawer{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.grounding-drawer summary{cursor:pointer;color:var(--acc);font-weight:600}
+.grounding-drawer textarea{width:100%;margin:8px 0;background:#0b1020;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.grounding-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+mark.ungrounded{background:#7a2030;color:#fff;padding:0 2px;border-radius:3px}

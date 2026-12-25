@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 (2026-12-25)
+### Added
+- Numeric grounding verifier (`variance_analyst/grounding.py`): extracts dollar amounts, percentages, unit counts and streak counts from commentary and checks each one against the computed variance report (totals, every line, run-rate streaks, price / volume / mix and full-year outlook when present). Matching allows display rounding (`$1,234,567` ↔ `$1.23M`) and unsigned amounts written as favorable / unfavorable. `verify_grounding` returns a `GroundingResult` with spans so callers can highlight ungrounded figures.
+- Golden eval suite (`python -m variance_analyst.evals`, `--json`): rule-based commentary on all three samples must be fully grounded; paraphrases must pass; invented dollars, wrong percentages, transposed digits, fabricated streaks, invented mix and invented outlook figures must be caught. CI fails unless rule-based grounding is 100% and hallucination-detection F1 is at least 0.95.
+- CLI flag `--check-grounding`: prints a verification line on stderr and exits non-zero if the commentary contains a number that is not in the facts. Existing flags and stdout are unchanged when the flag is omitted.
+- Web demo: Numeric Grounding badge on the commentary card, plus a *Verify custom / LLM commentary* drawer with a *Try hallucinated example* button. Logic lives in `docs/grounding.js`.
+- Tests for extraction, rounding, sign handling, PVM / outlook facts, the CLI flag, eval metrics, and Node parity against `docs/grounding.js`.
+
 ## 0.5.0 (2026-12-15)
 ### Added
 - Excel export (`variance_analyst/excel.py`): `export_excel()`, `build_report()` and `xlsx_bytes()` write the report as an .xlsx workbook with Summary, Commentary and Variances sheets, plus Price-volume-mix and Full-year outlook sheets when the data has units or open months. Amounts and percentages are numeric cells with $ / % formats; the Variances sheet has a frozen header and a filter. Built with the standard library only, and the output is deterministic.
