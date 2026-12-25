@@ -15,6 +15,7 @@ An AI-assisted **budget vs actuals variance analyst** for FP&A and business anal
 - **Charts:** net profit impact by department, and monthly operating profit budget vs actual
 - A **sortable, filterable variance table**
 - **Plain-English commentary**, ready for a CFO: headline profit bridge, top material variances, likely drivers, and follow-ups
+- **Numeric grounding check:** every dollar amount, percentage, unit count and streak length in the commentary is verified against the computed facts, so an LLM rewrite cannot slip in a figure that isn't in the report
 - **Excel report** for the monthly business review: summary, commentary and every variance line as real numbers with $ / % formats, plus price / volume / mix and full-year outlook sheets when they apply (one click in the demo, `--xlsx` in the CLI)
 
 > Month-end close usually ends with an analyst writing "Cloud hosting was $15K over budget due to…" forty times. This tool does the first draft in seconds, and every sentence can be traced back to a number.
@@ -38,12 +39,13 @@ flowchart LR
     C -->|use_llm=True + OPENAI_API_KEY| LLM[LLM rewrite<br/>grounded on rule-based facts]
     R --> OUT[CLI / web demo]
     LLM --> OUT
+    OUT --> G[verify_grounding<br/>every number must be in the facts]
     OUT --> X[build_report + xlsx_bytes<br/>Excel workbook for the MBR]
 ```
 
-The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix, full-year outlook and Excel export JavaScript under Node and compare them with Python.
+The math lives in a tiny, dependency-free Python package (`variance_analyst/`) with pytest coverage. The live demo (`docs/`) is a static page that mirrors the same logic in JavaScript. CI checks that both use the same sample data, and parity tests run the price / volume / mix, full-year outlook, Excel export and numeric-grounding JavaScript under Node and compare them with Python.
 
-**Why rule-based first?** Finance commentary has to be correct and auditable. The deterministic layer produces the facts. The optional LLM layer only rewrites them, its prompt says to use only numbers that appear in the facts, and if there's no key or the call fails it falls back to the deterministic text.
+**Why rule-based first?** Finance commentary has to be correct and auditable. The deterministic layer produces the facts. The optional LLM layer only rewrites them, its prompt says to use only numbers that appear in the facts, and if there's no key or the call fails it falls back to the deterministic text. `verify_grounding` then checks that promise: a figure that is not in the report is flagged, even if it is only a rounding or transposition away.
 
 ## Quickstart
 
@@ -51,11 +53,13 @@ The math lives in a tiny, dependency-free Python package (`variance_analyst/`) w
 git clone https://github.com/hrutishaa/ai-variance-analyst && cd ai-variance-analyst
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                               # 102 tests
+pytest                                               # 116 tests
 python -m variance_analyst data/sample_budget_vs_actuals.csv --pct 0.10 --abs 5000 --run-rate-months 2
 python -m variance_analyst data/sample_revenue_pvm.csv   # adds the price / volume / mix section
 python -m variance_analyst data/sample_full_year.csv --forecast-method trend --trailing-months 3   # adds the full-year outlook
 python -m variance_analyst data/sample_full_year.csv --xlsx mbr.xlsx   # also saves the Excel report
+python -m variance_analyst data/sample_budget_vs_actuals.csv --check-grounding   # fail if commentary invents a number
+python -m variance_analyst.evals                     # golden eval set: rule commentary + hallucination detection
 ```
 
 Optional LLM polish (any OpenAI-compatible endpoint):
@@ -90,6 +94,10 @@ print(o.profit_budget, o.profit_outlook, [(l.account, l.variance) for l in o.lin
 
 from variance_analyst import export_excel           # same workbook as the demo's Download Excel button
 export_excel(compute_variances(rows), "mbr.xlsx", outlook=o, pct_threshold=0.10, abs_threshold=5_000)
+
+from variance_analyst import verify_grounding       # every figure in the commentary must be in the facts
+result = verify_grounding(generate_commentary(compute_variances(rows), outlook=o), compute_variances(rows), outlook=o)
+print(result.passed, result.grounding_rate, [c.raw for c in result.ungrounded_claims])
 ```
 
 ## Run-rate vs timing
@@ -178,6 +186,18 @@ The commentary is only half of the month-end pack; the other half is a spreadshe
 
 It's written with the standard library (zipfile + a few XML files), so the package still has no dependencies, and the same input always gives the same bytes. In the browser, `docs/xlsx.js` builds the identical workbook (a test checks every sheet matches the Python file byte for byte on all three samples), so nothing is uploaded. Text cells are stored as plain strings, never formulas, so an account named `=HYPERLINK(...)` stays text. openpyxl is only a dev dependency, used by one test to check a real reader opens the file.
 
+## Numeric grounding
+
+The LLM rewrite is useful only if it cannot invent a number. `verify_grounding` extracts dollar amounts (`$1.2M`, `-$820.5K`, `$12,345`), percentages, unit counts and streak lengths from the commentary and matches each one to the computed report: totals, every line's budget / actual / variance, run-rate streaks, price / volume / mix figures and the full-year outlook when those sections apply. Display rounding is allowed (`$1,234,567` matches `$1.23M` and `$1.2M`); dates, quarters and list markers are ignored. `-$45.2K` and `$45.2K unfavorable` both match the same fact.
+
+```bash
+python -m variance_analyst data/sample_budget_vs_actuals.csv --check-grounding
+python -m variance_analyst.evals          # exits 0 only if rule commentary is 100% grounded and F1 >= 0.95
+python -m variance_analyst.evals --json
+```
+
+The golden eval set covers the three sample CSVs: rule-based commentary (must pass with zero ungrounded claims), LLM-style paraphrases that only restate real figures, and adversarial cases (invented dollar, wrong percentage, transposed digits, fabricated streak, invented mix, invented outlook). In the web demo the Commentary card shows *Grounded: N/N numbers verified*; open *Verify custom / LLM commentary* to paste a rewrite or click *Try hallucinated example* and see the invented figure highlighted.
+
 ## CSV format
 
 | column | example | notes |
@@ -200,10 +220,10 @@ The sample data (`data/sample_budget_vs_actuals.csv`) is synthetic: a SaaS compa
 ## Project layout
 
 ```
-variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), excel.py (.xlsx report), cli.py
-tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, Excel export, JS parity, commentary, CLI)
+variance_analyst/   core.py (math), runrate.py (run-rate vs timing), pvm.py (price / volume / mix), forecast.py (full-year outlook), commentary.py (narrative + optional LLM), grounding.py (numeric grounding), evals.py (golden eval set), excel.py (.xlsx report), cli.py
+tests/              pytest suite (variance math, materiality, validation, run-rate streaks, price/volume/mix, full-year outlook, Excel export, numeric grounding, JS parity, commentary, CLI)
 data/               synthetic sample datasets
-docs/               static live demo (GitHub Pages); pvm.js, forecast.js and xlsx.js hold the price / volume / mix, full-year outlook and Excel export logic
+docs/               static live demo (GitHub Pages); pvm.js, forecast.js, xlsx.js and grounding.js hold the price / volume / mix, full-year outlook, Excel export and numeric-grounding logic
 ```
 
 See [ROADMAP.md](ROADMAP.md) for what's next.

@@ -19,9 +19,11 @@
 ## v0.5: Excel report ✅
 - [x] Export the report to Excel (.xlsx) for the monthly business review: Summary, Commentary and Variances sheets, plus Price-volume-mix and Full-year outlook sheets when they apply; `export_excel` / `--xlsx` in the package and CLI, a *Download Excel report* button in the web demo built client-side by `docs/xlsx.js`, no new runtime dependency, and a Node parity test that checks both write the same file
 
+## v0.5.1: Numeric grounding evals ✅
+- [x] LLM eval set: check the generated commentary never states a number that isn't in the facts (`verify_grounding`, golden eval suite, `--check-grounding`, live-demo Numeric Grounding panel)
+
 ## Next
 - [ ] PowerPoint export: a few MBR slides (profit bridge, top variances, outlook) from the same report
 - [ ] Bring-your-own-key LLM mode in the web demo (key kept only in browser memory)
-- [ ] LLM eval set: check the generated commentary never states a number that isn't in the facts
 - [ ] Pyodide build so the browser runs the exact Python package instead of the JS mirror
 - [ ] Variance waterfall chart (budget profit → actual profit)

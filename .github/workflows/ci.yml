@@ -33,3 +33,7 @@ jobs:
         run: |
           python -m variance_analyst data/sample_full_year.csv --xlsx report.xlsx > /dev/null
           python -c "import zipfile; assert 'xl/worksheets/sheet4.xml' in zipfile.ZipFile('report.xlsx').namelist()"
+      - name: Numeric-grounding eval gate
+        run: python -m variance_analyst.evals
+      - name: Smoke-test CLI grounding check
+        run: python -m variance_analyst data/sample_budget_vs_actuals.csv --check-grounding > /dev/null

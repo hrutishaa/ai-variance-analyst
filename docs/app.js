@@ -1,4 +1,4 @@
-// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js, excel.py via xlsx.js) (keep in sync; covered by Python tests).
+// Mirrors variance_analyst/core.py + runrate.py + commentary.py (+ pvm.py via pvm.js, forecast.py via forecast.js, excel.py via xlsx.js, grounding.py via grounding.js) (keep in sync; covered by Python tests).
 const REQ = ["month","department","account","account_type","budget","actual"];
 const DRIVERS = {salaries:"headcount timing (hires landing earlier/later than plan) or merit/bonus accruals",
   contractors:"use of contractors to backfill open roles or accelerate projects",cloud:"usage growth, untagged resources, or reserved-instance coverage gaps",
@@ -134,8 +134,17 @@ function render(){
     k("Run-rate items",rrCount,`material ${n}+ months running`,rrCount===0)+
     (outlook?k("Full-year profit outlook",money(outlook.profit_outlook),`${signed(outlook.profit_variance)} vs FY budget ${money(outlook.profit_budget)}`,outlook.profit_variance>=0):"");
   const pvm=decomposePVM(lines,false);
-  const text=commentary(lines,n,pvm,outlook); $("commentary").textContent=text;
-  report={lines,pvm,outlook,commentary:text,meta:{run_rate_months:n,run_rate_items:rrCount,pct_threshold:+$("pct").value/100,abs_threshold:+$("abs").value},dept};
+  const text=commentary(lines,n,pvm,outlook);
+  const patterns=lines.length?detectRunRate(lines,n):[];
+  const gReport={lines,patterns:new Set(lines.map(l=>l.month)).size>=n?patterns:[],pvm,outlook,runRateMonths:n};
+  const grounded=verifyGrounding(text,gReport);
+  $("commentary").innerHTML=highlightCommentary(text,grounded);
+  $("groundingBadge").hidden=false;
+  $("groundingBadge").className="grounding "+(grounded.passed?"ok":"bad");
+  $("groundingBadge").textContent=formatGrounding(grounded);
+  report={lines,pvm,outlook,commentary:text,meta:{run_rate_months:n,run_rate_items:rrCount,pct_threshold:+$("pct").value/100,abs_threshold:+$("abs").value},dept,gReport};
+  if($("groundingDrawer").open) showCustomGrounding($("customCommentary").value);
+  else {$("customCommentary").value=text; $("customGrounding").hidden=true; $("customPreview").innerHTML="";}
   renderPVM(pvm); renderOutlook(outlook);
   const d=rollup(lines,"department");
   draw("deptChart",{type:"bar",data:{labels:d.map(x=>x.key),datasets:[{label:"Net profit impact ($)",data:d.map(x=>Math.round(x.net)),backgroundColor:d.map(x=>x.net>=0?"#2ecc8f":"#ff6b6b")}]},options:{indexAxis:"y",plugins:{legend:{display:false}}}});
@@ -186,7 +195,8 @@ function table(){
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function setData(text){ try{ rows=load(text); const ds=[...new Set(rows.map(r=>r.department))].sort();
-  $("dept").innerHTML='<option value="">All</option>'+ds.map(d=>`<option>${esc(d)}</option>`).join(""); render(); }
+  $("dept").innerHTML='<option value="">All</option>'+ds.map(d=>`<option>${esc(d)}</option>`).join("");
+  $("groundingDrawer").open=false; render(); }
   catch(e){ $("err").textContent=e.message; $("err").hidden=false; } }
 document.querySelectorAll("#tbl th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; sortDir=sortKey===k?-sortDir:1; sortKey=k; table();});
 ["pct","abs","dept","runN","fcMethod","trailN"].forEach(id=>$(id).oninput=render); $("onlyMat").onchange=table;
@@ -200,4 +210,20 @@ $("xlsx").onclick=()=>{ if(!report||!report.lines.length) return;
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([xlsxBytes(sheets)],{type:MIME})); a.download=name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 $("copy").onclick=()=>navigator.clipboard.writeText($("commentary").textContent);
+function showCustomGrounding(text){
+  if(!report||!report.gReport) return;
+  const result=verifyGrounding(text, report.gReport);
+  $("customGrounding").hidden=false;
+  $("customGrounding").className="grounding "+(result.passed?"ok":"bad");
+  $("customGrounding").textContent=formatGrounding(result);
+  $("customPreview").innerHTML=highlightCommentary(text, result);
+}
+$("verifyCustom").onclick=()=>showCustomGrounding($("customCommentary").value);
+$("hallucinate").onclick=()=>{
+  const src=$("customCommentary").value|| (report&&report.commentary) || "";
+  $("customCommentary").value=src.replace(/\$[\d,.]+[KMB]?/, "$999.9K");
+  $("groundingDrawer").open=true;
+  showCustomGrounding($("customCommentary").value);
+};
+$("customCommentary").oninput=()=>showCustomGrounding($("customCommentary").value);
 fetch("sample.csv").then(r=>r.text()).then(setData);
