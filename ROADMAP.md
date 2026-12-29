@@ -24,4 +24,4 @@
 - [ ] Bring-your-own-key LLM mode in the web demo (key kept only in browser memory)
 - [ ] LLM eval set: check the generated commentary never states a number that isn't in the facts
 - [ ] Pyodide build so the browser runs the exact Python package instead of the JS mirror
-- [ ] Variance waterfall chart (budget profit → actual profit)
+- [x] Variance waterfall chart (budget profit → actual profit): operating-profit bridge by line item, department or account, for the whole period or one closed month; remaining drivers combined into one bar; package, CLI, web demo and SVG export

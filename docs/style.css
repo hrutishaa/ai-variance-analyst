@@ -11,6 +11,8 @@ input[type=number],select{background:var(--card);color:var(--ink);border:1px sol
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.kpi .l{color:var(--mut);font-size:12px}.kpi .v{font-size:22px;font-weight:700}.kpi .d{font-size:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}.card h3{margin:0 0 10px;font-size:15px}
+.wf-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.wf-controls label{display:flex;flex-direction:column;color:var(--mut);font-size:12px}.wf-controls select{width:150px}
+.wf-chart{overflow-x:auto}.wf-chart svg{display:block;width:100%;height:auto}.wf-details{margin-top:10px}.wf-details summary{cursor:pointer;color:var(--mut)}#wfTbl th{cursor:default}
 .commentary{white-space:pre-wrap;line-height:1.6}.mini{float:right;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer}
 .tablewrap{max-height:460px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 th{position:sticky;top:0;background:var(--card);cursor:pointer;user-select:none}th:hover{color:var(--acc)}.num{text-align:right}

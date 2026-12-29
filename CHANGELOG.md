@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+### Added
+- Operating-profit waterfall (`variance_analyst/waterfall.py`): `build_waterfall()` bridges budgeted operating profit to actual operating profit by line item, department or account. The largest drivers are shown separately and the rest are combined, and a single closed month can be selected.
+- CLI flags `--waterfall` and `--waterfall-svg PATH`, with options for grouping, number of drivers, month and axis.
+- Web demo: waterfall chart under the KPIs, with controls, a bridge table and an SVG download. `docs/waterfall.js` generates the same SVG as Python.
+- 42 tests covering sign logic, reconciliation, open months, grouping, negative profit, SVG escaping, the CLI and browser parity.
+
 ## 0.5.0 (2026-12-15)
 ### Added
 - Excel export (`variance_analyst/excel.py`): `export_excel()`, `build_report()` and `xlsx_bytes()` write the report as an .xlsx workbook with Summary, Commentary and Variances sheets, plus Price-volume-mix and Full-year outlook sheets when the data has units or open months. Amounts and percentages are numeric cells with $ / % formats; the Variances sheet has a frozen header and a filter. Built with the standard library only, and the output is deterministic.

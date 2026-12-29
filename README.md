@@ -12,7 +12,7 @@ An AI-assisted **budget vs actuals variance analyst** for FP&A and business anal
 - **Run-rate vs timing detection:** a variance that stays material in the same direction for N+ consecutive months (default 2) is flagged as *run-rate* (re-forecast it); one that reverses or doesn't repeat is *timing*
 - **Price / volume / mix** for revenue: add optional unit columns and each revenue variance is split into price, volume and mix effects that add up exactly to the variance
 - **Full-year outlook (rolling forecast):** put the whole year's plan in the file, leave `actual` blank for months that haven't closed, and get YTD actuals + a forecast for the open months vs the full-year budget, per line item and for operating profit
-- **Charts:** net profit impact by department, and monthly operating profit budget vs actual
+- **Charts:** an operating-profit waterfall from budget to actual, net profit impact by department, and monthly operating profit budget vs actual
 - A **sortable, filterable variance table**
 - **Plain-English commentary**, ready for a CFO: headline profit bridge, top material variances, likely drivers, and follow-ups
 - **Excel report** for the monthly business review: summary, commentary and every variance line as real numbers with $ / % formats, plus price / volume / mix and full-year outlook sheets when they apply (one click in the demo, `--xlsx` in the CLI)
@@ -135,6 +135,27 @@ Price / volume / mix (revenue lines with units, 2026-01 to 2026-06):
 ```
 
 In the web demo, click **Load price/volume/mix sample** (or upload a CSV with unit columns) to get a budget → price → volume → mix → actual bridge chart and a product table with units and average prices.
+
+## Operating profit waterfall
+
+The headline tells you how far profit landed from budget. The waterfall shows how it got there: it starts at budgeted operating profit, adds or subtracts each driver's effect on profit, and ends at actual operating profit. Higher revenue and lower expenses go up; lower revenue and higher expenses go down.
+
+By default the chart shows the six largest drivers by line item (department + account), with favorable ones first, and combines the rest into *Other items*. You can also group by department or account, or look at a single closed month. Set `--waterfall-top 0` to show every driver. Every closed line counts, even when it's below the materiality threshold, so the steps always tie out. Open months are left out.
+
+```bash
+python -m variance_analyst data/sample_budget_vs_actuals.csv --waterfall --waterfall-svg waterfall.svg
+python -m variance_analyst data/sample_full_year.csv --waterfall --waterfall-by department --waterfall-month 2026-06 --waterfall-top 0
+```
+
+```python
+from variance_analyst import build_waterfall, compute_variances, export_waterfall, load_csv
+bridge = build_waterfall(compute_variances(load_csv("data/sample_budget_vs_actuals.csv")), by="department")
+export_waterfall(bridge, "waterfall.svg")   # top=None in build_waterfall shows every driver
+```
+
+On the main sample, budgeted profit was $1.39M and actual profit was $1.14M. The largest drag was Sales subscription revenue (−$219.3K), followed by Engineering cloud hosting (−$52.7K).
+
+The SVG is a standalone file that opens in a browser and can be added to a review deck. Its axis zooms in on the range of running profit so small changes are visible, and the chart says where the axis starts. Use `--waterfall-zero` to include zero. The web demo has the same chart and table, follows the department filter, and lets you download the SVG.
 
 ## Full-year outlook
 
