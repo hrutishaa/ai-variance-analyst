@@ -142,6 +142,7 @@ function render(){
   const months=[...new Set(lines.map(l=>l.month))].sort();
   const prof=(m,k)=>lines.filter(l=>l.month===m).reduce((a,l)=>a+(l.account_type==="revenue"?l[k]:-l[k]),0);
   draw("monthChart",{type:"line",data:{labels:months,datasets:[{label:"Budget",data:months.map(m=>prof(m,"budget")),borderColor:"#93a0bd",borderDash:[5,5]},{label:"Actual",data:months.map(m=>prof(m,"actual")),borderColor:"#5b8cff",backgroundColor:"#5b8cff"}]}});
+  renderWaterfall(lines);
   table();
 }
 function renderPVM(groups){

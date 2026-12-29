@@ -33,6 +33,18 @@
   <div class="card"><h3>Net profit impact by department</h3><canvas id="deptChart"></canvas></div>
   <div class="card"><h3>Monthly operating profit: budget vs actual</h3><canvas id="monthChart"></canvas></div>
 </section>
+<section id="wfCard" class="card" hidden><h3>Operating profit waterfall <span class="hint">(budget profit → actual profit; every closed line is included, material or not)</span></h3>
+  <div class="wf-controls">
+    <label>Group by<select id="wfBy"><option value="line">Line item</option><option value="department">Department</option><option value="account">Account</option></select></label>
+    <label>Period<select id="wfMonth"><option value="">All closed months</option></select></label>
+    <label>Drivers shown<select id="wfTop"><option value="4">Top 4</option><option value="6" selected>Top 6</option><option value="8">Top 8</option><option value="all">All</option></select></label>
+    <label>Vertical axis<select id="wfAxis"><option value="detail">Zoom to changes</option><option value="zero">Include zero</option></select></label>
+    <button id="wfDownload" class="btn secondary">Download waterfall (SVG)</button>
+  </div>
+  <p id="wfSummary" class="hint"></p>
+  <div id="wfChart" class="wf-chart"></div>
+  <details class="wf-details"><summary>Show bridge table</summary><div class="tablewrap"><table id="wfTbl"><thead><tr><th>Step</th><th class="num">Amount / profit impact</th><th class="num">Running profit</th></tr></thead><tbody></tbody></table></div></details>
+</section>
 <section id="pvmCard" class="card" hidden><h3>Revenue price / volume / mix <span class="hint">(<span id="pvmPeriod"></span>; revenue lines with units, products grouped by department; price + volume + mix = actual − budget)</span></h3>
   <div class="pvmchart"><canvas id="pvmChart"></canvas></div>
   <div class="tablewrap"><table id="pvmTbl"><thead><tr><th>Group / product</th><th class="num">Units B → A</th><th class="num">Avg price B → A</th><th class="num">Budget</th><th class="num">Price</th><th class="num">Volume</th><th class="num">Mix</th><th class="num">Actual</th></tr></thead><tbody></tbody></table></div></section>
@@ -47,6 +59,7 @@
   </tr></thead><tbody></tbody></table></div></section>
 <footer>Same logic as the tested Python package (<code>variance_analyst</code>). Commentary here is rule-based and deterministic; the Python package can optionally polish it with an LLM grounded on these facts. MIT © 2026 Hrutishaa Nanduti</footer>
 <script src="pvm.js"></script>
+<script src="waterfall.js"></script>
 <script src="forecast.js"></script>
 <script src="xlsx.js"></script>
 <script src="app.js"></script>
